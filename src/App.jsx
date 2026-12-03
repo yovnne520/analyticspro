@@ -117,12 +117,12 @@ function Tag({ children, color = 'blue' }) {
 function LangToggle({ lang, setLang }) {
   return <button onClick={() => setLang(lang === 'en' ? 'zh' : 'en')} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition" title="Switch language"><Icon name="globe" size={15}/>{lang === 'en' ? '中文' : 'EN'}</button>
 }
-function Sidebar({ session, t, lang, setLang, onLogout }) {
+function Sidebar({ session, t, lang, setLang, onLogout, view, onSelect }) {
   const items = [
-    { k: 'grid', label: t.overview, to: '/app' }, { k: 'chart', label: t.analytics, to: '/app' },
-    { k: 'users', label: t.usersNav, to: '/app' },
+    { k: 'grid', label: t.overview, view: 'analytics' }, { k: 'chart', label: t.analytics, view: 'analytics' },
+    { k: 'users', label: t.usersNav, view: 'users' },
     ...(session.role === 'admin' ? [{ k: 'shield', label: t.adminConsole, to: '/admin' }] : []),
-    { k: 'settings', label: t.settings, to: '/app' },
+    { k: 'settings', label: t.settings, view: 'analytics' },
   ]
   return (
     <aside className="w-60 flex-none min-h-screen flex flex-col" style={{ background: '#0B1220' }}>
@@ -132,7 +132,13 @@ function Sidebar({ session, t, lang, setLang, onLogout }) {
       </Link>
       <nav className="flex-1 px-3 py-6 space-y-1">
         <div className="px-3 mb-3 text-[10px] font-semibold tracking-[0.16em] text-slate-500 uppercase">Workspace</div>
-        {items.map((it, i) => <Link key={i} to={it.to} className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${i === 0 ? 'an-nav-active text-white' : 'text-slate-400 hover:text-white hover:bg-white/5'}`}><Icon name={it.k} size={17}/>{it.label}</Link>)}
+        {items.map((it, i) => {
+          const active = it.to ? false : view === it.view
+          const cls = `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition ${active ? 'an-nav-active text-white' : 'text-slate-400 hover:text-white hover:bg-white/5'}`
+          return it.to
+            ? <Link key={i} to={it.to} className={cls}><Icon name={it.k} size={17}/>{it.label}</Link>
+            : <button key={i} onClick={() => onSelect(it.view)} className={cls}><Icon name={it.k} size={17}/>{it.label}</button>
+        })}
       </nav>
       <div className="px-3 pb-3"><div className="rounded-xl border border-white/10 p-3.5 mb-3" style={{ background: 'linear-gradient(135deg,rgba(59,130,246,.16),rgba(34,211,238,.05))' }}>
         <div className="flex items-center gap-2 text-blue-300 text-xs font-semibold mb-1"><Icon name="zap" size={14}/>{t.live} {t.demo}</div>
@@ -278,21 +284,36 @@ function Admin({ t, lang }) {
     </div>
   )
 }
+function UsersView({ t, lang }) {
+  return (
+    <div>
+      <div className="mb-7"><h1 className="font-display text-[30px] font-semibold tracking-tight text-slate-900">{t.usersNav}</h1><p className="text-sm text-slate-500 mt-1">{t.systemData}</p></div>
+      <div className="grid sm:grid-cols-3 gap-5">{[ [t.totalUsers,'2,847'], ['MRR','$12,400'], [t.activeReports,'186'] ].map(([l,v]) => <div key={l} className="bg-white rounded-xl border border-slate-200/80 p-5"><div className="text-[13px] text-slate-500">{l}</div><div className="mt-2 font-display text-3xl font-semibold tabular-nums">{v}</div></div>)}</div>
+      <div className="mt-6 bg-white rounded-xl border border-slate-200/80 overflow-hidden">
+        <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between"><h3 className="font-display text-base font-semibold">{t.allUsers}</h3><button className="flex items-center gap-1.5 text-xs text-blue-600 font-medium"><Icon name="plus" size={14}/>{t.addUser}</button></div>
+        <table className="w-full text-sm"><thead className="bg-slate-50/70 text-slate-500"><tr>{[t.name,t.email,t.plan,t.role].map(h => <th key={h} className="text-left font-medium px-6 py-3">{h}</th>)}</tr></thead>
+          <tbody className="divide-y divide-slate-50">{SEED.users.map(u => <tr key={u.id} className="hover:bg-slate-50/50"><td className="px-6 py-4">{u.name}</td><td className="px-6 py-4 text-slate-500">{u.email}</td><td className="px-6 py-4"><Tag color={u.plan === 'yearly' ? 'blue' : 'gray'}>{u.plan === 'yearly' ? t.yearly : t.monthly}</Tag></td><td className="px-6 py-4"><Tag color={u.role === 'admin' ? 'green' : 'gray'}>{u.role === 'admin' ? t.admin : t.member}</Tag></td></tr>)}</tbody></table>
+      </div>
+    </div>
+  )
+}
 export default function App() {
   const [session, setSession] = useState(loadSession)
   const [lang, setLangState] = useState(loadLang)
+  const [view, setView] = useState('analytics')
   const navigate = useNavigate()
   const t = C[lang]
   function setLang(v) { setLangState(v); try { localStorage.setItem('an_lang', v) } catch {} }
-  function login(u) { setSession(u); localStorage.setItem('an_session', JSON.stringify(u)); navigate('/app') }
+  function login(u) { setSession(u); setView('analytics'); localStorage.setItem('an_session', JSON.stringify(u)); navigate('/app') }
   function demo(role) { login(SEED.users.find(u => u.role === role) || SEED.users[0]) }
-  function logout() { setSession(null); localStorage.removeItem('an_session'); navigate('/') }
-  const shell = (page) => <div className="flex min-h-screen" style={{background:'#F6F8FB'}}><Sidebar session={session} t={t} lang={lang} setLang={setLang} onLogout={logout}/><div className="flex-1 min-w-0"><Topbar t={t} lang={lang} setLang={setLang}/><main className="p-8">{page}</main></div></div>
+  function logout() { setSession(null); setView('analytics'); localStorage.removeItem('an_session'); navigate('/') }
+  const shell = (page) => <div className="flex min-h-screen" style={{background:'#F6F8FB'}}><Sidebar session={session} t={t} lang={lang} setLang={setLang} onLogout={logout} view={view} onSelect={setView}/><div className="flex-1 min-w-0"><Topbar t={t} lang={lang} setLang={setLang}/><main className="p-8">{page}</main></div></div>
+  const appPage = view === 'users' ? <UsersView t={t} lang={lang}/> : <Dashboard session={session} t={t} lang={lang}/>
   return (
     <Routes>
       <Route path="/" element={<Landing onDemo={demo} t={t} lang={lang} setLang={setLang}/>} />
       <Route path="/login" element={<Login onLogin={login} onDemo={demo} t={t} lang={lang} setLang={setLang}/>} />
-      <Route path="/app" element={session ? shell(<Dashboard session={session} t={t} lang={lang}/>) : <Navigate to="/login"/>} />
+      <Route path="/app" element={session ? shell(appPage) : <Navigate to="/login"/>} />
       <Route path="/admin" element={session?.role === 'admin' ? shell(<Admin t={t} lang={lang}/>) : <Navigate to="/login"/>} />
       <Route path="*" element={<Navigate to="/"/>} />
     </Routes>
